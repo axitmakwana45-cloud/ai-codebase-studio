@@ -18,8 +18,7 @@ and supports an approval workflow before changes are applied.
 - Agent tool execution and approval workflows
 - Celery background workers
 - Docker sandbox execution
-- PR risk prediction and ML utilities
-- Reusable evaluation framework with JSON, CSV, and Markdown reports
+
 
 ## Technology Stack
 
