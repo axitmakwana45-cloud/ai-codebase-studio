@@ -1,0 +1,24 @@
+{
+  "repository": "pallets/flask",
+  "dry_run": false,
+  "historical_prs": 101,
+  "indexed_commit_shas": 235,
+  "available_bug_fixes": 36,
+  "processed_bug_fixes": 36,
+  "analyzed_bug_fixes": 22,
+  "failed_bug_fixes": 0,
+  "partial_analyses": 0,
+  "skipped_bug_fixes": 14,
+  "skipped_reasons": {
+    "no_source_files": 14
+  },
+  "total_line_attributions": 93,
+  "unique_inducing_commits": 25,
+  "matched_bug_fixes": 1,
+  "matched_historical_prs": 1,
+  "matched_prs_by_confidence": {
+    "low": 1
+  },
+  "updated_samples": 101,
+  "coverage_verified": false
+}

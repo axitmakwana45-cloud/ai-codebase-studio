@@ -1,0 +1,1860 @@
+﻿
+===== app\services\code_intelligence\indexing_service.py =====
+
+
+from datetime import datetime, timezone
+import hashlib
+import logging
+
+from sqlalchemy.orm import Session
+
+from app.models.code_dependency import CodeDependency
+from app.models.code_chunk import CodeChunk
+from app.models.code_file import CodeFile
+from app.models.code_index_state import CodeIndexState
+from app.models.code_symbol import CodeSymbol
+from app.models.repository import Repository
+from app.models.repository_analysis import RepositoryAnalysis
+
+from app.services.github.client import GitHubClient
+from app.services.code_intelligence.source_service import (
+    retrieve_repository_sources,
+)
+from app.services.code_intelligence.parser_registry import parse_file
+from app.services.code_intelligence.symbol_extractor import extract_symbols
+from app.services.code_intelligence.metrics import calculate_file_metrics
+from app.services.code_intelligence.dependency_graph import (
+    build_dependency_graph,
+)
+from app.services.rag.chunk_persistence import persist_code_chunks
+
+logger = logging.getLogger(__name__)
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def index_repository(
+    db: Session,
+    repository: Repository,
+    access_token: str,
+    ref: str | None = None,
+    analysis_id: int | None = None,
+) -> dict:
+    """
+    Fully index a repository and persist its files, symbols, metrics,
+    dependencies, index state, and optional analysis-job result.
+
+    This implementation replaces the previous index. Incremental
+    indexing will be implemented separately.
+    """
+    selected_ref = ref or repository.default_branch
+
+    if not selected_ref:
+        raise ValueError("Repository has no default branch; provide ref.")
+
+    # Validate the optional analysis job before starting work.
+    analysis_job = None
+
+    if analysis_id is not None:
+        analysis_job = (
+            db.query(RepositoryAnalysis)
+            .filter(
+                RepositoryAnalysis.id == analysis_id,
+                RepositoryAnalysis.repository_id == repository.id,
+            )
+            .first()
+        )
+
+        if analysis_job is None:
+            raise ValueError(
+                "Analysis job not found for this repository."
+            )
+
+        analysis_job.status = "running"
+        analysis_job.requested_ref = selected_ref
+        analysis_job.started_at = utc_now()
+        analysis_job.completed_at = None
+        analysis_job.error_message = None
+        analysis_job.result_summary = None
+        db.commit()
+
+    # Persist the index's running state before performing external work.
+    state = (
+        db.query(CodeIndexState)
+        .filter(CodeIndexState.repository_id == repository.id)
+        .first()
+    )
+
+    if state is None:
+        state = CodeIndexState(repository_id=repository.id)
+        db.add(state)
+
+    state.status = "running"
+    state.error_message = None
+    state.started_at = utc_now()
+    state.completed_at = None
+    db.commit()
+
+    try:
+        # Retrieve source files from GitHub.
+        async with GitHubClient(access_token) as client:
+            retrieval = await retrieve_repository_sources(
+                client=client,
+                owner=repository.owner,
+                repo=repository.name,
+                ref=selected_ref,
+            )
+
+        # Parse supported files and calculate code intelligence data.
+        analyses: dict[str, dict] = {}
+        imports_by_file: dict[str, list] = {}
+        language_by_file: dict[str, str] = {}
+
+        for source_file in retrieval.files:
+            parsed_file = parse_file(
+                source_file.content,
+                source_file.path,
+            )
+
+            if not parsed_file.supported or parsed_file.result is None:
+                continue
+
+            parsed = parsed_file.result
+
+            extraction = extract_symbols(
+                parsed,
+                source_path=source_file.path,
+            )
+
+            metrics = calculate_file_metrics(
+                parsed=parsed,
+                extraction=extraction,
+                source_path=source_file.path,
+            )
+
+            analyses[source_file.path] = {
+                "source": source_file,
+                "parsed": parsed,
+                "extraction": extraction,
+                "metrics": metrics,
+            }
+
+            imports_by_file[source_file.path] = extraction.imports
+            language_by_file[source_file.path] = parsed.language
+
+        graph = build_dependency_graph(
+            repository_files=[
+                item.path for item in retrieval.files
+            ],
+            imports_by_file=imports_by_file,
+            language_by_file=language_by_file,
+        )
+
+        # All index replacement operations below belong to one transaction.
+        old_files = (
+            db.query(CodeFile)
+            .filter(CodeFile.repository_id == repository.id)
+            .all()
+        )
+
+        old_file_ids = [item.id for item in old_files]
+        chunks_deleted = 0
+
+        if old_file_ids:
+            chunks_deleted = (
+                db.query(CodeChunk)
+                .filter(CodeChunk.code_file_id.in_(old_file_ids))
+                .count()
+            )
+
+            db.query(CodeDependency).filter(
+                (
+                    CodeDependency.source_file_id.in_(old_file_ids)
+                )
+                | (
+                    CodeDependency.target_file_id.in_(old_file_ids)
+                )
+            ).delete(synchronize_session=False)
+
+            db.query(CodeSymbol).filter(
+                CodeSymbol.code_file_id.in_(old_file_ids)
+            ).delete(synchronize_session=False)
+
+            db.query(CodeFile).filter(
+                CodeFile.id.in_(old_file_ids)
+            ).delete(synchronize_session=False)
+
+        file_rows: dict[str, CodeFile] = {}
+
+        for source_file in retrieval.files:
+            analysis = analyses.get(source_file.path)
+
+            content_hash = hashlib.sha256(
+                source_file.content.encode("utf-8")
+            ).hexdigest()
+
+            if analysis:
+                metrics = analysis["metrics"]
+                language = analysis["parsed"].language
+                has_syntax_errors = metrics.has_syntax_errors
+            else:
+                metrics = None
+                language = source_file.language_hint
+                has_syntax_errors = False
+
+            row = CodeFile(
+                repository_id=repository.id,
+                path=source_file.path,
+                language=language,
+                content_hash=content_hash,
+                blob_sha=source_file.blob_sha,
+                total_lines=metrics.total_lines if metrics else 0,
+                blank_lines=metrics.blank_lines if metrics else 0,
+                comment_lines=metrics.comment_lines if metrics else 0,
+                code_lines=metrics.code_lines if metrics else 0,
+                function_count=metrics.function_count if metrics else 0,
+                class_count=metrics.class_count if metrics else 0,
+                average_cyclomatic_complexity=(
+                    metrics.average_cyclomatic_complexity
+                    if metrics
+                    else 0.0
+                ),
+                max_cyclomatic_complexity=(
+                    metrics.max_cyclomatic_complexity
+                    if metrics
+                    else 0
+                ),
+                has_syntax_errors=has_syntax_errors,
+            )
+
+            db.add(row)
+            file_rows[source_file.path] = row
+
+        # Obtain IDs for the newly inserted files.
+        db.flush()
+
+        symbol_count = 0
+        chunks_created = 0
+
+        for path, analysis in analyses.items():
+            file_row = file_rows[path]
+            extraction = analysis["extraction"]
+
+            for symbol in extraction.symbols:
+                db.add(
+                    CodeSymbol(
+                        code_file_id=file_row.id,
+                        symbol_id=symbol.symbol_id,
+                        kind=symbol.kind,
+                        name=symbol.name,
+                        qualified_name=symbol.qualified_name,
+                        signature=symbol.signature,
+                        start_line=symbol.start_line,
+                        end_line=symbol.end_line,
+                        decorators=list(symbol.decorators),
+                        parameters=list(symbol.parameters),
+                        return_annotation=symbol.return_annotation,
+                        parent_name=symbol.parent_name,
+                        is_async=symbol.is_async,
+                    )
+                )
+                symbol_count += 1
+
+            chunks_created += persist_code_chunks(
+                db=db,
+                file_row=file_row,
+                analysis=analysis,
+                commit_sha=retrieval.commit_sha,
+            )
+
+        dependency_count = 0
+
+        for edge in graph.edges:
+            source_row = file_rows.get(edge.source_path)
+            target_row = file_rows.get(edge.target_path)
+
+            if source_row is None or target_row is None:
+                continue
+
+            db.add(
+                CodeDependency(
+                    source_file_id=source_row.id,
+                    target_file_id=target_row.id,
+                    import_statement=edge.import_statement,
+                    line_number=edge.line_number,
+                )
+            )
+            dependency_count += 1
+
+        # Update the repository's index state.
+        state = (
+            db.query(CodeIndexState)
+            .filter(CodeIndexState.repository_id == repository.id)
+            .first()
+        )
+
+        if state is None:
+            state = CodeIndexState(repository_id=repository.id)
+            db.add(state)
+
+        state.indexed_commit_sha = retrieval.commit_sha
+        state.status = "completed"
+        state.error_message = None
+        state.completed_at = utc_now()
+
+        # Build a stable result summary for the analysis job and API.
+        summary = {
+            "repository_id": repository.id,
+            "repository": retrieval.repository,
+            "requested_ref": retrieval.requested_ref,
+            "commit_sha": retrieval.commit_sha,
+            "retrieved_file_count": len(retrieval.files),
+            "parsed_file_count": len(analyses),
+            "unsupported_or_unparsed_file_count": (
+                len(retrieval.files) - len(analyses)
+            ),
+            "symbol_count": symbol_count,
+            "chunks_created": chunks_created,
+            "chunks_deleted": chunks_deleted,
+            "dependency_count": dependency_count,
+            "unresolved_import_count": sum(
+                len(items)
+                for items in graph.unresolved_imports.values()
+            ),
+            "skipped": retrieval.skipped,
+            "status": "completed",
+        }
+
+        if analysis_id is not None:
+            analysis_job = (
+                db.query(RepositoryAnalysis)
+                .filter(
+                    RepositoryAnalysis.id == analysis_id,
+                    RepositoryAnalysis.repository_id == repository.id,
+                )
+                .first()
+            )
+
+            if analysis_job is None:
+                raise ValueError("Analysis job no longer exists.")
+
+            analysis_job.status = "completed"
+            analysis_job.indexed_commit_sha = retrieval.commit_sha
+            analysis_job.result_summary = summary
+            analysis_job.error_message = None
+            analysis_job.completed_at = utc_now()
+
+        # Save all new index rows and the successful job result together.
+        db.commit()
+
+        return summary
+
+    except Exception as exc:
+        # Roll back index changes before recording the failure separately.
+        db.rollback()
+
+        logger.exception(
+            "Repository indexing failed for repository_id=%s, analysis_id=%s",
+            repository.id,
+            analysis_id,
+        )
+
+        failure_time = utc_now()
+
+        try:
+            state = (
+                db.query(CodeIndexState)
+                .filter(
+                    CodeIndexState.repository_id == repository.id
+                )
+                .first()
+            )
+
+            if state is None:
+                state = CodeIndexState(repository_id=repository.id)
+                db.add(state)
+
+            state.status = "failed"
+            state.error_message = str(exc)[:4000]
+            state.completed_at = failure_time
+
+            if analysis_id is not None:
+                analysis_job = (
+                    db.query(RepositoryAnalysis)
+                    .filter(
+                        RepositoryAnalysis.id == analysis_id,
+                        RepositoryAnalysis.repository_id == repository.id,
+                    )
+                    .first()
+                )
+
+                if analysis_job is not None:
+                    analysis_job.status = "failed"
+                    analysis_job.error_message = str(exc)[:4000]
+                    analysis_job.completed_at = failure_time
+
+            db.commit()
+
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Could not persist indexing failure for repository_id=%s",
+                repository.id,
+            )
+
+        raise
+
+
+===== app\services\rag\chunking.py =====
+
+import hashlib
+import re
+from dataclasses import dataclass
+from typing import Callable
+
+import tree_sitter
+
+from app.services.code_intelligence.parser import ParseResult
+from app.services.code_intelligence.symbol_extractor import (
+    CodeSymbol,
+    SymbolExtractionResult,
+)
+
+TARGET_TOKENS = 400
+MAX_TOKENS = 700
+MIN_TOKEN = 50
+OVERLAP_TOKENS = 50
+
+@dataclass(frozen=True)
+class CodeChunkCandidate:
+    chunk_key : str
+    chunk_type : str
+    symbol_name : str |None
+    qualified_name : str | None
+    content : str
+    start_line : int
+    end_line : int
+    chunk_index : int
+    content_hash : str
+    token_count : int
+    metadata : dict
+
+
+def estimate_token_count(text : str) -> int:
+    """
+    Conservative initial estimate.
+
+    This is not the exact Mistral tokenizer. Replace it with a
+    model-compatible tokenizer when integrating embeddings.
+    """
+
+    if not text.strip():
+        return 0
+
+    return len(
+        re.findall(
+            r"\w+|[^\w\s]",
+            text,
+            flags=re.UNICODE,
+        )
+    )
+
+def _sha256(value : str) -> str:
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+def _make_chunk_key(
+        source_path : str,
+        chunk_type : str,
+        qualified_name : str | None,
+        chunk_index : int,
+) -> str:
+
+    identity = "|".join(
+        [
+        source_path,
+        chunk_type,
+        qualified_name or "",
+        str(chunk_index),
+        ]
+    )
+    
+    return _sha256(identity)
+
+def _node_text(node : tree_sitter.Node, source : bytes) -> str:
+    return source[node.start_byte:node.end_byte].decode(
+        "utf-8",
+        errors="replace"
+    )
+
+def _declaration_node_types(language : str) ->tuple[set[str],set[str]]:
+    """Return function-like and class-like tree-sitter node types."""
+    if language == "python":
+        return (
+            {"function_definition"},
+            {"class_definition"},
+        )
+
+    if language in {"javascript","typescript","tsx"}:
+        return (
+            {
+                "function_declaration",
+                "generator_function_declaration",
+                "method_definition",
+                "arrow_function",
+                "function_expression",
+            },
+            {
+                "class_declaration",
+                "class",
+                "interface_declaration",
+                "type_alias_declaration",
+                "enum_declaration",
+            },
+        )
+
+    return set(), set()
+
+
+def _find_class_body(node: tree_sitter.Node) -> tree_sitter.Node | None:
+    body = node.child_by_field_name("body")
+
+    if body is not None:
+        return body
+
+    # Some grammar nodes use a different field or structure.
+    for child in node.named_children:
+        if child.type in {
+            "class_body",
+            "interface_body",
+            "object_type",
+        }:
+            return child
+
+    return None
+
+def _class_outline(
+    node: tree_sitter.Node,
+    source: bytes,
+    language: str,
+) -> tuple[str, int, int]:
+    """
+    Build a class/interface chunk without duplicating its methods.
+
+    The chunk contains the declaration header and direct non-method
+    children, such as class attributes and interface properties.
+    """
+
+    function_types, _ = _declaration_node_types(language)
+    body = _find_class_body(node)
+
+    if body is None:
+        return (
+            _node_text(node, source),
+            node.start_point.row + 1,
+            node.end_point.row + 1,
+        )
+
+    header = source[node.start_byte:body.start_byte].decode(
+        "utf-8",
+        errors="replace",
+    ).strip()
+
+    parts = [header] if header else []
+    included_lines = [node.start_point.row + 1]
+
+    for child in body.named_children:
+        # Do not include methods or nested function bodies in the
+        # class outline. They get their own chunks.
+        if child.type in function_types:
+            continue
+
+        child_text = _node_text(child, source).strip()
+
+        if child_text:
+            parts.append(child_text)
+            included_lines.append(child.start_point.row + 1)
+            included_lines.append(child.end_point.row + 1)
+
+    content = "\n\n".join(parts).strip()
+
+    return (
+        content,
+        min(included_lines),
+        max(included_lines),
+    )
+
+def _split_oversized_content(
+    content: str,
+    start_line: int,
+    count_tokens: Callable[[str], int],
+    max_tokens: int = MAX_TOKENS,
+    target_tokens: int = TARGET_TOKENS,
+    overlap_tokens: int = OVERLAP_TOKENS,
+) -> list[tuple[str, int, int]]:
+    """
+    Split oversized source into line-based pieces.
+
+    Returns tuples of (content, start_line, end_line).
+    Line-based splitting preserves readable source and line references.
+    """
+
+    lines = content.splitlines()
+
+    if not lines:
+        return []
+
+    if count_tokens(content) <= max_tokens:
+        return [(content, start_line, start_line + len(lines) - 1)]
+
+    chunks: list[tuple[str, int, int]] = []
+    current_lines: list[str] = []
+    current_start = 0
+
+    index = 0
+
+    while index < len(lines):
+        line = lines[index]
+
+        proposed = "\n".join(current_lines + [line])
+
+        if (
+            current_lines
+            and count_tokens(proposed) > target_tokens
+        ):
+            chunk_content = "\n".join(current_lines).strip()
+
+            if chunk_content:
+                chunks.append(
+                    (
+                        chunk_content,
+                        start_line + current_start,
+                        start_line + index - 1,
+                    )
+                )
+
+            # Retain a small overlap from the previous chunk.
+            overlap_lines: list[str] = []
+
+            for previous_line in reversed(current_lines):
+                candidate = "\n".join(
+                    [previous_line] + overlap_lines
+                )
+
+                if count_tokens(candidate) > overlap_tokens:
+                    break
+
+                overlap_lines.insert(0, previous_line)
+
+            current_lines = overlap_lines
+            current_start = index - len(overlap_lines)
+
+        current_lines.append(line)
+        index += 1
+
+    final_content = "\n".join(current_lines).strip()
+
+    if final_content:
+        chunks.append(
+            (
+                final_content,
+                start_line + current_start,
+                start_line + len(lines) - 1,
+            )
+        )
+
+    return chunks
+
+
+def _make_candidates(
+    *,
+    source_path: str,
+    chunk_type: str,
+    symbol_name: str | None,
+    qualified_name: str | None,
+    content: str,
+    start_line: int,
+    count_tokens: Callable[[str], int],
+    metadata: dict | None = None,
+) -> list[CodeChunkCandidate]:
+    content = content.strip()
+
+    if not content:
+        return []
+
+    pieces = _split_oversized_content(
+        content=content,
+        start_line=start_line,
+        count_tokens=count_tokens,
+    )
+
+    candidates = []
+
+    for index, (piece, piece_start, piece_end) in enumerate(pieces):
+        piece = piece.strip()
+
+        if not piece:
+            continue
+
+        candidates.append(
+            CodeChunkCandidate(
+                chunk_key=_make_chunk_key(
+                    source_path=source_path,
+                    chunk_type=chunk_type,
+                    qualified_name=qualified_name,
+                    chunk_index=index,
+                ),
+                chunk_type=chunk_type,
+                symbol_name=symbol_name,
+                qualified_name=qualified_name,
+                content=piece,
+                start_line=max(1, piece_start),
+                end_line=max(max(1, piece_start), piece_end),
+                chunk_index=index,
+                content_hash=_sha256(piece),
+                token_count=count_tokens(piece),
+                metadata=metadata or {},
+            )
+        )
+
+    return candidates
+
+
+def _module_level_content(
+    parsed: ParseResult,
+    source_path: str,
+) -> tuple[str, int] | None:
+    """
+    Collect top-level statements that are not function/class declarations.
+
+    This captures imports, constants, and module-level executable code.
+    """
+
+    _, class_types = _declaration_node_types(parsed.language)
+    function_types, _ = _declaration_node_types(parsed.language)
+
+    excluded_types = function_types | class_types
+
+    parts = []
+    start_lines = []
+
+    for child in parsed.root_node.named_children:
+        if child.type in excluded_types:
+            continue
+
+        text = _node_text(child, parsed.source_bytes).strip()
+
+        if text:
+            parts.append(text)
+            start_lines.append(child.start_point.row + 1)
+
+    if not parts:
+        return None
+
+    return "\n\n".join(parts), min(start_lines)
+
+def chunk_source(
+    *,
+    source_path : str,
+    parsed : ParseResult,
+    extraction : SymbolExtractionResult,
+    count_tokens : Callable[[str],int] = estimate_token_count,
+) -> list[CodeChunkCandidate]:
+    """
+    Convert a parsed source file into syntax-aware chunk candidates.
+
+    This function does not access the database, embedding provider,
+    or Qdrant.
+    """
+
+    if not isinstance(source_path, str) or not source_path.strip():
+        raise ValueError("source_path cannot be empty")
+
+    if not callable(count_tokens):
+        raise TypeError("count_tokens must be callable")
+    candidates : list[CodeChunkCandidate] = []
+
+    function_types, class_types = _declaration_node_types(
+        parsed.language
+    )
+
+    symbol_by_range = {
+        (symbol.start_line,symbol.end_line,symbol.qualified_name) : symbol
+        for symbol in extraction.symbols 
+    }
+
+    def visit(node: tree_sitter.Node) -> None:
+        node_type = node.type
+
+        if node_type in function_types | class_types:
+            start_line = node.start_point.row + 1
+            end_line = node.end_point.row + 1
+
+            matching_symbol = next(
+                (
+                    symbol
+                    for symbol in extraction.symbols
+                    if (
+                        symbol.start_line == start_line
+                        and symbol.end_line == end_line
+                    )
+                ),
+                None,
+            )
+
+            if matching_symbol is not None:
+                if matching_symbol.kind in {"class", "interface"}:
+                    content, chunk_start, _ = _class_outline(
+                        node=node,
+                        source=parsed.source_bytes,
+                        language=parsed.language,
+                    )
+
+                    candidates.extend(
+                        _make_candidates(
+                            source_path=source_path,
+                            chunk_type=matching_symbol.kind,
+                            symbol_name=matching_symbol.name,
+                            qualified_name=matching_symbol.qualified_name,
+                            content=content,
+                            start_line=chunk_start,
+                            count_tokens=count_tokens,
+                            metadata={
+                                "language": parsed.language,
+                                "has_syntax_errors": parsed.has_errors,
+                            },
+                        )
+                    )
+
+                else:
+                    content = _node_text(
+                        node,
+                        parsed.source_bytes,
+                    )
+
+                    candidates.extend(
+                        _make_candidates(
+                            source_path=source_path,
+                            chunk_type=matching_symbol.kind,
+                            symbol_name=matching_symbol.name,
+                            qualified_name=matching_symbol.qualified_name,
+                            content=content,
+                            start_line=start_line,
+                            count_tokens=count_tokens,
+                            metadata={
+                                "language": parsed.language,
+                                "has_syntax_errors": parsed.has_errors,
+                                "is_async": matching_symbol.is_async,
+                                "parent_name": matching_symbol.parent_name,
+                            },
+                        )
+                    )
+
+        for child in node.named_children:
+            visit(child)
+
+    visit(parsed.root_node)
+
+    # Add module-level code separately so it is not lost when a file
+    # also contains functions or classes.
+    module_content = _module_level_content(
+        parsed=parsed,
+        source_path=source_path,
+    )
+
+    if module_content is not None:
+        content, start_line = module_content
+
+        candidates.extend(
+            _make_candidates(
+                source_path=source_path,
+                chunk_type="module",
+                symbol_name=None,
+                qualified_name=None,
+                content=content,
+                start_line=start_line,
+                count_tokens=count_tokens,
+                metadata={
+                    "language": parsed.language,
+                    "has_syntax_errors": parsed.has_errors,
+                },
+            )
+        )
+
+    # Stable ordering makes results deterministic.
+    candidates.sort(
+        key=lambda item: (
+            item.start_line,
+            item.end_line,
+            item.chunk_type,
+            item.qualified_name or "",
+            item.chunk_index,
+        )
+    )
+
+    return candidates
+
+===== app\services\rag\embeddings\local.py =====
+
+
+import asyncio
+import math
+import threading
+from functools import lru_cache
+
+from sentence_transformers import SentenceTransformer
+
+from app.core.settings import get_settings
+from app.services.rag.embeddings.base import EmbeddingProvider
+
+
+class LocalQwenEmbeddingProvider(EmbeddingProvider):
+    """
+    Local embedding provider using Qwen3-Embedding-0.6B.
+
+    Model weights are downloaded from Hugging Face Hub on first load.
+    Embedding inference runs locally, without hosted inference credits.
+    """
+
+    def __init__(self):
+        self.settings = get_settings()
+
+        self._model_name = self.settings.EMBEDDING_MODEL
+        self._dimensions = self.settings.EMBEDDING_DIMENSIONS
+        self.batch_size = self.settings.EMBEDDING_BATCH_SIZE
+
+        self.device = getattr(
+            self.settings,
+            "EMBEDDING_DEVICE",
+            None,
+        )
+
+        self._model = None
+
+        # Protect model initialization and inference.
+        self._model_lock = threading.Lock()
+        self._inference_lock = threading.Lock()
+
+    @property
+    def dimensions(self) -> int:
+        return self._dimensions
+
+    @property
+    def model_name(self) -> str:
+        return self._model_name
+
+    def _get_model(self):
+        """Load the model once, when it is first needed."""
+
+        if self._model is None:
+            with self._model_lock:
+                if self._model is None:
+                    if self.device:
+                        self._model = SentenceTransformer(
+                            self._model_name,
+                            device=self.device,
+                        )
+                    else:
+                        self._model = SentenceTransformer(
+                            self._model_name,
+                        )
+
+        return self._model
+
+    def _validate_text(self, text: str) -> None:
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Input text must be a non-empty string.")
+
+    def _validate_vector(self, vector) -> list[float]:
+        values = [float(value) for value in vector]
+
+        if len(values) != self.dimensions:
+            raise ValueError(
+                f"Expected {self.dimensions} dimensions, "
+                f"received {len(values)}."
+            )
+
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError("Embedding contains non-finite values.")
+
+        return values
+
+    def _embed_query_sync(self, text: str) -> list[float]:
+        model = self._get_model()
+
+        with self._inference_lock:
+            embedding = model.encode_query(
+                text,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+
+        return self._validate_vector(embedding)
+
+    def _embed_documents_sync(
+        self,
+        texts: list[str],
+    ) -> list[list[float]]:
+        model = self._get_model()
+
+        with self._inference_lock:
+            embeddings = model.encode_document(
+                texts,
+                batch_size=self.batch_size,
+                normalize_embeddings=True,
+                convert_to_numpy=True,
+                show_progress_bar=False,
+            )
+
+        return [
+            self._validate_vector(embedding)
+            for embedding in embeddings
+        ]
+
+    async def embed_query(self, text: str) -> list[float]:
+        self._validate_text(text)
+
+        return await asyncio.to_thread(
+            self._embed_query_sync,
+            text.strip(),
+        )
+
+    async def embed_documents(
+        self,
+        texts: list[str],
+    ) -> list[list[float]]:
+        if not texts:
+            return []
+
+        for text in texts:
+            self._validate_text(text)
+
+        vectors = []
+
+        for start in range(0, len(texts), self.batch_size):
+            batch = texts[start:start + self.batch_size]
+
+            batch_vectors = await asyncio.to_thread(
+                self._embed_documents_sync,
+                batch,
+            )
+
+            vectors.extend(batch_vectors)
+
+        return vectors
+
+
+@lru_cache(maxsize=1)
+def get_local_embedding_provider() -> LocalQwenEmbeddingProvider:
+    """Reuse one provider and its loaded model within this process."""
+    return LocalQwenEmbeddingProvider()
+
+
+===== app\services\rag\embeddings\base.py =====
+
+from abc import ABC,abstractmethod
+
+class EmbeddingProvider(ABC):
+    """
+    Common interface for all embedding providers.
+
+    Implementations must return one vector per input text.
+    """
+
+    @abstractmethod
+    async def embed_documents(
+        self,
+        texts : list[str],
+    ) -> list[list[float]]:
+
+        """
+        Generate embeddings for multiple document chunks.
+
+        Returns:
+            One embedding vector for each input text.
+        """
+
+        raise NotImplementedError
+
+    @abstractmethod
+    async def embed_query(
+        self,
+        text: str,
+    ) -> list[float]:
+
+        """
+        Generate an embedding for a user search query.
+
+        Returns:
+            One embedding vector.
+        """
+        raise NotImplementedError
+    @property
+    @abstractmethod
+    def dimensions(self) -> int:
+        """Return the embedding vector dimensions."""
+        raise NotImplementedError
+
+    @property
+    @abstractmethod
+    def model_name(self) -> str:
+        """Return the embedding model identifier."""
+        raise NotImplementedError
+
+
+===== app\services\rag\chunk_persistence.py =====
+
+from sqlalchemy.orm import Session
+
+from app.models.code_chunk import CodeChunk
+from app.models.code_file import CodeFile
+from app.services.rag.chunking import chunk_source
+
+
+def persist_code_chunks(
+    db: Session,
+    file_row: CodeFile,
+    analysis: dict | None,
+    commit_sha: str,
+) -> int:
+    """Create pending database chunks for one parsed source file."""
+    if analysis is None:
+        return 0
+
+    candidates = chunk_source(
+        source_path=file_row.path,
+        parsed=analysis["parsed"],
+        extraction=analysis["extraction"],
+    )
+
+    for candidate in candidates:
+        db.add(
+            CodeChunk(
+                code_file_id=file_row.id,
+                chunk_key=candidate.chunk_key,
+                chunk_type=candidate.chunk_type,
+                symbol_name=candidate.symbol_name,
+                qualified_name=candidate.qualified_name,
+                content=candidate.content,
+                start_line=candidate.start_line,
+                end_line=candidate.end_line,
+                chunk_index=candidate.chunk_index,
+                content_hash=candidate.content_hash,
+                token_count=candidate.token_count,
+                chunk_metadata=candidate.metadata or {},
+                commit_sha=commit_sha,
+                embedding_status="pending",
+                vector_sync_status="pending",
+            )
+        )
+
+    return len(candidates)
+
+
+===== app\services\rag\vector_sync.py =====
+
+
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from qdrant_client import models
+
+from app.models.code_chunk import CodeChunk
+from app.models.code_file import CodeFile
+
+from app.services.rag.embeddings.local import (
+    LocalQwenEmbeddingProvider,
+    get_local_embedding_provider,
+)
+from app.services.rag.qdrant import QdrantVectorStore
+from app.services.rag.qdrant_payload import build_chunk_payload
+
+
+class CodeVectorSyncService:
+    """
+    Synchronizes PostgreSQL code chunks with Qdrant.
+
+    PostgreSQL remains the source of truth.
+    Qdrant stores vectors and searchable metadata.
+    """
+
+    def __init__(
+        self,
+        db: Session,
+        embedding_provider: LocalQwenEmbeddingProvider | None = None,
+        vector_store: QdrantVectorStore | None = None,
+    ):
+        self.db = db
+        self.embedding_provider = (
+            embedding_provider
+            if embedding_provider is not None
+            else get_local_embedding_provider()
+        )
+        self.vector_store = vector_store or QdrantVectorStore()
+
+    async def close(self):
+        await self.vector_store.close()
+
+    def _load_chunks(
+        self,
+        repository_id: int,
+        limit: int,
+    ) -> list[tuple[CodeChunk, CodeFile]]:
+        statement = (
+            select(CodeChunk, CodeFile)
+            .join(
+                CodeFile,
+                CodeChunk.code_file_id == CodeFile.id,
+            )
+            .where(
+                CodeFile.repository_id == repository_id,
+                CodeChunk.vector_sync_status.in_(
+                    ["pending", "failed"]
+                ),
+            )
+            .order_by(
+                CodeChunk.created_at.asc(),
+                CodeChunk.id.asc(),
+            )
+            .limit(limit)
+        )
+
+        return list(self.db.execute(statement).all())
+
+    async def sync_repository(
+        self,
+        repository_id: int,
+        batch_size: int = 32,
+    ) -> dict[str, Any]:
+
+        if repository_id <= 0:
+            raise ValueError("repository_id must be positive.")
+
+        if batch_size <= 0:
+            raise ValueError("batch_size must be positive.")
+
+        await self.vector_store.ensure_collection()
+
+        rows = self._load_chunks(
+            repository_id=repository_id,
+            limit=batch_size,
+        )
+
+        if not rows:
+            return {
+                "repository_id": repository_id,
+                "processed": 0,
+                "succeeded": 0,
+                "failed": 0,
+                "message": "No chunks are pending vector synchronization.",
+            }
+
+        chunks = [row[0] for row in rows]
+        code_files = [row[1] for row in rows]
+
+        # Stage 1: Generate embeddings.
+        try:
+            vectors = await self.embedding_provider.embed_documents(
+                [chunk.content for chunk in chunks]
+            )
+
+            if len(vectors) != len(chunks):
+                raise ValueError(
+                    "Embedding provider returned an unexpected "
+                    "number of vectors."
+                )
+
+            for chunk, vector in zip(chunks, vectors):
+                if len(vector) != self.embedding_provider.dimensions:
+                    raise ValueError(
+                        f"Invalid vector dimension for chunk {chunk.id}."
+                    )
+
+            # Record successful embedding generation.
+            for chunk in chunks:
+                chunk.embedding_model = self.embedding_provider.model_name
+                chunk.embedding_dimension = (
+                    self.embedding_provider.dimensions
+                )
+                chunk.embedding_status = "completed"
+                chunk.last_error = None
+
+            self.db.commit()
+
+        except Exception as exc:
+            self.db.rollback()
+
+            for chunk in chunks:
+                chunk.embedding_status = "failed"
+                chunk.vector_sync_status = "pending"
+                chunk.last_error = str(exc)[:4000]
+
+            self.db.commit()
+
+            return {
+                "repository_id": repository_id,
+                "processed": len(chunks),
+                "succeeded": 0,
+                "failed": len(chunks),
+                "stage": "embedding",
+                "error": str(exc),
+            }
+
+        # Stage 2: Build Qdrant points and upsert.
+        try:
+            points = []
+
+            for chunk, code_file, vector in zip(
+                chunks,
+                code_files,
+                vectors,
+            ):
+                payload = build_chunk_payload(
+                    chunk=chunk,
+                    code_file=code_file,
+                )
+
+                payload["embedding_model"] = (
+                    self.embedding_provider.model_name
+                )
+
+                points.append(
+                    models.PointStruct(
+                        id=str(chunk.id),
+                        vector=vector,
+                        payload=payload,
+                    )
+                )
+
+            await self.vector_store.client.upsert(
+                collection_name=self.vector_store.collection_name,
+                points=points,
+                wait=True,
+            )
+
+        except Exception as exc:
+            self.db.rollback()
+
+            for chunk in chunks:
+                chunk.embedding_status = "completed"
+                chunk.vector_sync_status = "failed"
+                chunk.last_error = str(exc)[:4000]
+
+            self.db.commit()
+
+            return {
+                "repository_id": repository_id,
+                "processed": len(chunks),
+                "succeeded": 0,
+                "failed": len(chunks),
+                "stage": "qdrant_upsert",
+                "error": str(exc),
+            }
+
+        # Stage 3: Mark synchronization successful.
+        try:
+            for chunk in chunks:
+                chunk.embedding_status = "completed"
+                chunk.vector_sync_status = "synced"
+                chunk.last_error = None
+
+            self.db.commit()
+
+        except Exception:
+            # Qdrant may already contain the points.
+            # A retry is safe because point IDs are deterministic.
+            self.db.rollback()
+            raise
+
+        return {
+            "repository_id": repository_id,
+            "processed": len(chunks),
+            "succeeded": len(chunks),
+            "failed": 0,
+        }
+
+
+===== app\services\rag\qdrant.py =====
+
+
+from qdrant_client import AsyncQdrantClient, models
+
+from app.core.settings import get_settings
+
+
+class QdrantVectorStore:
+    """
+    Manages the Qdrant connection and code embedding collection.
+    """
+
+    def __init__(self):
+        settings = get_settings()
+
+        self.collection_name = settings.QDRANT_COLLECTION_NAME
+        self.dimensions = settings.EMBEDDING_DIMENSIONS
+
+        self.client = AsyncQdrantClient(
+            url=settings.QDRANT_URL,
+            api_key=settings.QDRANT_API_KEY or None,
+            timeout=settings.QDRANT_TIMEOUT,
+        )
+
+    async def close(self):
+        await self.client.close()
+
+    async def health_check(self) -> bool:
+        try:
+            await self.client.get_collections()
+            return True
+        except Exception:
+            return False
+
+    async def ensure_collection(self):
+        exists = await self.client.collection_exists(
+            collection_name=self.collection_name
+        )
+
+        if not exists:
+            await self.client.create_collection(
+                collection_name=self.collection_name,
+                vectors_config=models.VectorParams(
+                    size=self.dimensions,
+                    distance=models.Distance.COSINE,
+                ),
+            )
+        else:
+            collection = await self.client.get_collection(
+                collection_name=self.collection_name
+            )
+
+            vector_config = collection.config.params.vectors
+
+            if isinstance(vector_config, dict):
+                raise ValueError(
+                    "Unexpected named-vector configuration in Qdrant."
+                )
+
+            if vector_config.size != self.dimensions:
+                raise ValueError(
+                    f"Qdrant collection dimension mismatch: "
+                    f"expected {self.dimensions}, "
+                    f"found {vector_config.size}. "
+                    "Create a new collection and reindex."
+                )
+
+            if vector_config.distance != models.Distance.COSINE:
+                raise ValueError(
+                    "Qdrant collection must use COSINE distance."
+                )
+
+        await self.create_payload_indexes()
+
+    async def create_payload_indexes(self):
+        keyword_fields = [
+            "language",
+            "chunk_type",
+            "file_path",
+        ]
+
+        integer_fields = [
+            "repository_id",
+            "code_file_id",
+        ]
+
+        for field in keyword_fields:
+            await self.client.create_payload_index(
+                collection_name=self.collection_name,
+                field_name=field,
+                field_schema=models.PayloadSchemaType.KEYWORD,
+            )
+
+        for field in integer_fields:
+            await self.client.create_payload_index(
+                collection_name=self.collection_name,
+                field_name=field,
+                field_schema=models.PayloadSchemaType.INTEGER,
+            )
+
+        await self.client.create_payload_index(
+            collection_name=self.collection_name,
+            field_name="search_text",
+            field_schema=models.TextIndexParams(
+                type=models.TextIndexType.TEXT,
+                tokenizer=models.TokenizerType.WORD,
+                min_token_len=2,
+                max_token_len=20,
+                lowercase=True,
+            ),
+        )
+
+
+===== app\workers\tasks.py =====
+
+import asyncio
+from datetime import datetime,timezone
+import logging
+from typing import Any
+
+import httpx
+from sqlalchemy.exc import OperationalError
+
+from app.db.session import session_local
+from app.models.github_webhook_delivery import GithubWebhookDelivery
+from app.services.github.client import GitHubAPIError
+from app.workers.celery_app import celery_app
+
+from app.models.oauth_account import OAuthAccount
+from app.models.repository import Repository
+from app.models.repository_analysis import RepositoryAnalysis
+from app.services.code_intelligence.indexing_service import (
+    index_repository,
+)
+logger = logging.getLogger(__name__)
+
+MAX_RETRIES = 3
+
+
+def is_retryable_error(exc: Exception) -> bool:
+    """Return True only for errors likely to be temporary."""
+
+    if isinstance(
+        exc,
+        (OperationalError, httpx.TimeoutException, httpx.NetworkError),
+    ):
+        return True
+
+    if isinstance(exc, GitHubAPIError):
+        if exc.status_code in {429, 500, 502, 503, 504}:
+            return True
+
+        if (
+            exc.status_code == 403
+            and "rate limit" in exc.message.lower()
+        ):
+            return True
+
+    return False
+
+
+@celery_app.task(
+    bind=True,
+    name="app.workers.tasks.process_pull_request",
+    max_retries=MAX_RETRIES,
+)
+def process_pull_request(
+    self,
+    repository_id: int,
+    repository_name: str,
+    pull_request_number: int,
+    head_sha: str,
+    delivery_id: str,
+) -> dict[str, Any]:
+    db = session_local()
+
+    try:
+        delivery = (
+            db.query(GithubWebhookDelivery)
+            .filter(
+                GithubWebhookDelivery.delivery_id == delivery_id
+            )
+            .first()
+        )
+
+        if delivery is None:
+            raise ValueError(
+                f"Webhook delivery not found: {delivery_id}"
+            )
+
+        delivery.status = "processing"
+        db.commit()
+
+        logger.info(
+            "Processing PR: repository=%s pr=%s sha=%s "
+            "delivery=%s attempt=%s",
+            repository_name,
+            pull_request_number,
+            head_sha,
+            delivery_id,
+            self.request.retries + 1,
+        )
+
+        # TODO: Fetch PR data and run the actual analysis pipeline.
+        # Temporary placeholder: no GitHub request is made here.
+
+        result = {
+            "repository_id": repository_id,
+            "repository_name": repository_name,
+            "pull_request_number": pull_request_number,
+            "head_sha": head_sha,
+            "delivery_id": delivery_id,
+        }
+
+        delivery.status = "completed"
+        db.commit()
+
+        return {"status": "completed", **result}
+
+    except Exception as exc:
+        db.rollback()
+
+        retryable = is_retryable_error(exc)
+        retries_used = self.request.retries
+
+        if retryable and retries_used < MAX_RETRIES:
+            countdown = 2 ** (retries_used + 1)
+
+            try:
+                delivery = (
+                    db.query(GithubWebhookDelivery)
+                    .filter(
+                        GithubWebhookDelivery.delivery_id
+                        == delivery_id
+                    )
+                    .first()
+                )
+
+                if delivery is not None:
+                    delivery.status = "queued"
+                    db.commit()
+
+            except Exception:
+                db.rollback()
+                logger.exception(
+                    "Could not reset delivery status before retry: %s",
+                    delivery_id,
+                )
+
+            logger.warning(
+                "Retrying PR task: delivery=%s attempt=%s "
+                "delay_seconds=%s error=%s",
+                delivery_id,
+                retries_used + 1,
+                countdown,
+                exc,
+            )
+
+            raise self.retry(
+                exc=exc,
+                countdown=countdown,
+            )
+
+        try:
+            delivery = (
+                db.query(GithubWebhookDelivery)
+                .filter(
+                    GithubWebhookDelivery.delivery_id == delivery_id
+                )
+                .first()
+            )
+
+            if delivery is not None:
+                delivery.status = "failed"
+                db.commit()
+
+        except Exception:
+            db.rollback()
+            logger.exception(
+                "Could not persist failed status: delivery=%s",
+                delivery_id,
+            )
+
+        logger.exception(
+            "PR task failed permanently: delivery=%s",
+            delivery_id,
+        )
+        raise
+
+    finally:
+        db.close()
+
+
+@celery_app.task(
+    bind=True,
+    name="app.workers.tasks.run_repository_analysis",
+    max_retries=MAX_RETRIES,
+)
+def run_repository_analysis(
+    self,
+    analysis_id : int,
+) -> dict[str,Any]:
+    """Run repository indexing as a background Celery job."""
+
+    db = session_local()
+
+    try:
+        analysis = (
+            db.query(RepositoryAnalysis)
+            .filter(RepositoryAnalysis.id == analysis_id)
+            .first()
+        )
+
+        if analysis is None:
+            raise ValueError(
+                f"Repository analysis not found : {analysis_id}"
+            )
+
+        if analysis.status == "completed":
+            return {
+                "analysis_id" : analysis.id,
+                "status" : "completed",
+                "result" : analysis.result_summary,
+            }
+
+        repository = (
+            db.query(Repository)
+            .filter(
+                Repository.id == analysis.repository_id,
+            ).first()
+        )
+
+        if repository is None:
+            raise ValueError(
+                f"Repository not found for analysis {analysis_id}"
+            )
+
+        oauth_accound = (
+            db.query(OAuthAccount)
+            .filter(
+                OAuthAccount.user_id == repository.user_id,
+                OAuthAccount.provider == "github",
+            ).first()
+        )
+
+        if oauth_accound is None or not oauth_accound.access_token:
+            raise ValueError(
+                "Github account or access token not found."
+            )
+
+        logger.info(
+            "starting repository analysis: analysis_id=%s"
+            "repository_id=%s attempt=%s",
+            analysis_id,
+            repository.id,
+            self.request.retries + 1,
+        )
+
+        result = asyncio.run(
+            index_repository(
+                db=db,
+                repository=repository,
+                access_token=oauth_accound.access_token,
+                ref=analysis.requested_ref,
+                analysis_id=analysis.id,
+            )
+        )
+
+        return {
+            "analysis_id" : analysis_id,
+            "status" : "completed",
+            "result" : result,
+        }
+
+    except Exception as exc:
+        db.rollback()
+
+        retryable = is_retryable_error(exc)
+        retries_used = self.request.retries
+
+        analysis = (
+            db.query(RepositoryAnalysis)
+            .filter(RepositoryAnalysis.id == analysis_id)
+            .first()
+        )
+
+        if retryable and retries_used < MAX_RETRIES:
+            if analysis is not None:
+                analysis.status = "queued"
+                analysis.error_message = None
+                db.commit()
+
+
+            countdown = 2 ** (retries_used + 1)
+
+            logger.warning(
+                "Retrying repository analysis: analysis_id=%s "
+                "attempt=%s delay=%s error=%s",
+                analysis_id,
+                retries_used + 1,
+                countdown,
+                exc,
+            )
+
+            raise self.retry(
+                exc=exc,
+                countdown=countdown,
+            )
+
+        if analysis is not None:
+            analysis.status = "failed"
+            analysis.error_message = str(exc)[:4000]
+            analysis.completed_at = datetime.now(timezone.utc)
+            db.commit()
+
+        logger.exception(
+            "Repository analysis failed: analysis_id=%s",
+            analysis_id,
+        )
+        raise
+
+    finally:
+        db.close()
+
+
+===== app\core\settings.py =====
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from functools import lru_cache
+from pydantic import Field
+
+class Settings(BaseSettings):
+
+    APP_NAME : str 
+    DATABASE_URL : str 
+    GITHUB_CLIENT_ID : str
+    GITHUB_CLIENT_SECRET : str
+    GITHUB_REDIRECT_URI : str
+    SESSION_SECRET_KEY: str 
+    SESSION_COOKIE_NAME: str = "session"
+    SESSION_MAX_AGE: int = 60*60*24*7
+    TEST_DATABASE_URL : str
+    
+    EMBEDDING_MODEL: str = "Qwen/Qwen3-Embedding-0.6B"
+    EMBEDDING_DIMENSIONS: int = Field(default=1024, gt=0)
+    EMBEDDING_BATCH_SIZE: int = Field(default=32, gt=0)
+    EMBEDDING_DEVICE: str | None = None
+    
+    GITHUB_WEBHOOK_SECRET: str = Field(min_length=32)
+
+
+    QDRANT_URL: str = "http://localhost:6333"
+    QDRANT_API_KEY: str | None = None
+    QDRANT_COLLECTION_NAME: str = "code_chunks_v1"
+    QDRANT_TIMEOUT: int = Field(default=30, gt=0)
+    CODE_INDEX_MAX_FILES: int = Field(default=2_000, gt=0)
+    CODE_INDEX_MAX_FILE_SIZE_BYTES: int = Field(
+        default=1_000_000,
+        gt=0,
+    )
+    CODE_INDEX_MAX_TOTAL_BYTES: int = Field(
+        default=50_000_000,
+        gt=0,
+    )
+    CODE_INDEX_MAX_CONCURRENT_BLOB_REQUESTS: int = Field(
+        default=5,
+        gt=0,
+    )
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
+    

@@ -1,0 +1,60 @@
+{
+  "approach": "project-parser",
+  "cases": 1,
+  "category": "code_intelligence",
+  "dataset_name": "code-intelligence-benchmark",
+  "dataset_version": "1.0.0",
+  "errors": 0,
+  "failed": 0,
+  "metrics": {
+    "class_f1": {
+      "count": 1,
+      "mean": 1.0
+    },
+    "complexity_agreement": {
+      "count": 1,
+      "mean": 1.0
+    },
+    "function_f1": {
+      "count": 1,
+      "mean": 1.0
+    },
+    "import_f1": {
+      "count": 1,
+      "mean": 1.0
+    },
+    "parsing_success": {
+      "count": 1,
+      "mean": 1.0
+    }
+  },
+  "passed": 1,
+  "run_id": "5239eb7f-230f-499b-b448-f58d24755849",
+  "targets": {
+    "class_f1": {
+      "met": 1,
+      "pass_rate": 1.0,
+      "total": 1
+    },
+    "complexity_agreement": {
+      "met": 1,
+      "pass_rate": 1.0,
+      "total": 1
+    },
+    "function_f1": {
+      "met": 1,
+      "pass_rate": 1.0,
+      "total": 1
+    },
+    "import_f1": {
+      "met": 1,
+      "pass_rate": 1.0,
+      "total": 1
+    },
+    "parsing_success": {
+      "met": 1,
+      "pass_rate": 1.0,
+      "total": 1
+    }
+  }
+}

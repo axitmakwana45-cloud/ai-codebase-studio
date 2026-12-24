@@ -1,0 +1,25 @@
+{
+  "repository": "psf/requests",
+  "dry_run": false,
+  "historical_prs": 180,
+  "indexed_commit_shas": 455,
+  "available_bug_fixes": 16,
+  "processed_bug_fixes": 16,
+  "analyzed_bug_fixes": 9,
+  "failed_bug_fixes": 0,
+  "partial_analyses": 0,
+  "skipped_bug_fixes": 7,
+  "skipped_reasons": {
+    "no_deleted_source_lines": 2,
+    "no_source_files": 5
+  },
+  "total_line_attributions": 57,
+  "unique_inducing_commits": 19,
+  "matched_bug_fixes": 4,
+  "matched_historical_prs": 2,
+  "matched_prs_by_confidence": {
+    "low": 2
+  },
+  "updated_samples": 180,
+  "coverage_verified": false
+}

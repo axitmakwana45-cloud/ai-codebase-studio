@@ -1,0 +1,2 @@
+case_id,category,duration_ms,error_message,error_type,metric.class_f1,metric.complexity_agreement,metric.function_f1,metric.import_f1,metric.parsing_success,run_id,status,target_met.class_f1,target_met.complexity_agreement,target_met.function_f1,target_met.import_f1,target_met.parsing_success
+ci-001,code_intelligence,1.0165999992750585,,,1.0,1.0,1.0,1.0,1.0,5239eb7f-230f-499b-b448-f58d24755849,passed,True,True,True,True,True

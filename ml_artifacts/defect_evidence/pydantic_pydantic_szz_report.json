@@ -1,0 +1,26 @@
+{
+  "repository": "pydantic/pydantic",
+  "dry_run": false,
+  "historical_prs": 998,
+  "indexed_commit_shas": 3300,
+  "available_bug_fixes": 324,
+  "processed_bug_fixes": 324,
+  "analyzed_bug_fixes": 116,
+  "failed_bug_fixes": 0,
+  "partial_analyses": 0,
+  "skipped_bug_fixes": 208,
+  "skipped_reasons": {
+    "no_deleted_source_lines": 18,
+    "no_source_files": 190
+  },
+  "total_line_attributions": 852,
+  "unique_inducing_commits": 163,
+  "matched_bug_fixes": 30,
+  "matched_historical_prs": 31,
+  "matched_prs_by_confidence": {
+    "high": 2,
+    "low": 29
+  },
+  "updated_samples": 998,
+  "coverage_verified": false
+}

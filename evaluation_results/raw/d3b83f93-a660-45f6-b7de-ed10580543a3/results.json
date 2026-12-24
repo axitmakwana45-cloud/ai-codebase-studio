@@ -1,0 +1,721 @@
+{
+  "metadata": {
+    "application_commit_sha": null,
+    "approach": "ground-truth-rag",
+    "category": "rag_retrieval",
+    "configuration": {},
+    "dataset_name": "rag-retrieval-benchmark",
+    "dataset_sha256": "6422d5d22ea9290d589893a3d0e14658f514d1337eb44602380d5bccc7ef7a9b",
+    "dataset_version": "1.0.0",
+    "environment": {
+      "cpu_count": 12,
+      "hostname": "LAPTOP-HP5S3I69",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.13.5"
+    },
+    "evaluation_version": "1.0",
+    "llm_model": null,
+    "llm_provider": null,
+    "random_seed": 42,
+    "run_id": "d3b83f93-a660-45f6-b7de-ed10580543a3",
+    "started_at": "2026-12-24T18:02:03.043922Z"
+  },
+  "results": [
+    {
+      "actual_output": {
+        "retrieved_ids": [
+          "B"
+        ]
+      },
+      "case_id": "rag-001",
+      "category": "rag_retrieval",
+      "created_at": "2026-12-24T18:02:03.044501Z",
+      "duration_ms": 0.4726000188384205,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "mrr",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_1",
+          "target": 0.1,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_1",
+          "target": 0.5,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_1",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_3",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.3333333333333333
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_3",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_5",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.2
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_5",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_10",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.1
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_10",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "3ef61f34-49a4-4a37-973e-3960a493e9b9",
+      "status": "passed"
+    },
+    {
+      "actual_output": {
+        "retrieved_ids": [
+          "C"
+        ]
+      },
+      "case_id": "rag-002",
+      "category": "rag_retrieval",
+      "created_at": "2026-12-24T18:02:03.044860Z",
+      "duration_ms": 0.29570001061074436,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "mrr",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_1",
+          "target": 0.1,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_1",
+          "target": 0.5,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_1",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_3",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.3333333333333333
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_3",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_5",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.2
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_5",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_10",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.1
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_10",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "f58d58af-b251-4dc4-bb69-398d3558323c",
+      "status": "passed"
+    },
+    {
+      "actual_output": {
+        "retrieved_ids": [
+          "A",
+          "E"
+        ]
+      },
+      "case_id": "rag-003",
+      "category": "rag_retrieval",
+      "created_at": "2026-12-24T18:02:03.045064Z",
+      "duration_ms": 0.16700002015568316,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "mrr",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_1",
+          "target": 0.1,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_1",
+          "target": 0.5,
+          "unit": null,
+          "value": 0.5
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_1",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_3",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.6666666666666666
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_3",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_5",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.4
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_5",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_10",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.2
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_10",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "1a314269-0383-47dd-9222-f833d683d13a",
+      "status": "passed"
+    },
+    {
+      "actual_output": {
+        "retrieved_ids": [
+          "D"
+        ]
+      },
+      "case_id": "rag-004",
+      "category": "rag_retrieval",
+      "created_at": "2026-12-24T18:02:03.045174Z",
+      "duration_ms": 0.09630000567995012,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "mrr",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_1",
+          "target": 0.1,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_1",
+          "target": 0.5,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_1",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_3",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.3333333333333333
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_3",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_5",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.2
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_5",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_10",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.1
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_10",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "beb04709-fa10-47c9-839e-8adae33dbeb3",
+      "status": "passed"
+    },
+    {
+      "actual_output": {
+        "retrieved_ids": [
+          "F"
+        ]
+      },
+      "case_id": "rag-005",
+      "category": "rag_retrieval",
+      "created_at": "2026-12-24T18:02:03.045288Z",
+      "duration_ms": 0.09210000280290842,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "mrr",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_1",
+          "target": 0.1,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_1",
+          "target": 0.5,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_1",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_3",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.3333333333333333
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_3",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_3",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_5",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.2
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_5",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_5",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "precision_at_10",
+          "target": 0.1,
+          "unit": null,
+          "value": 0.1
+        },
+        {
+          "higher_is_better": true,
+          "name": "recall_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "hit_rate_at_10",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "ndcg_at_10",
+          "target": 0.8,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "2cbe1c69-7e5a-4ab1-bd92-908da00514b3",
+      "status": "passed"
+    }
+  ]
+}

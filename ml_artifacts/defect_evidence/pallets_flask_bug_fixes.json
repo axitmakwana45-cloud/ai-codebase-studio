@@ -1,0 +1,449 @@
+{
+  "repository": "pallets/flask",
+  "repository_path": "C:\\Users\\Mr. Axit\\OneDrive\\Desktop\\ai codebase studio\\ml_artifacts\\repositories\\pallets\\flask",
+  "since": "2024-01-01T20:51:54+05:30",
+  "until": "2026-11-10T01:49:14+05:30",
+  "total_commits_scanned": 209,
+  "high_confidence_bug_fixes": 0,
+  "medium_confidence_bug_fixes": 0,
+  "low_confidence_bug_fixes": 36,
+  "selected_bug_fixes": 36,
+  "max_commits": null,
+  "history_scan_limited": false,
+  "coverage_verified": false,
+  "output_path": "ml_artifacts\\defect_evidence\\pallets_flask_bug_fixes.json",
+  "candidates": [
+    {
+      "sha": "d04a0c15a83c78186cf31dc5d226b3110321b9e5",
+      "parents": [
+        "f2ef7a553e800989f5e7c4ed4487dfd011c6dd40"
+      ],
+      "committed_at": "2026-10-30T14:47:20+00:00",
+      "message": "fix example typo",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "d086db856be187255b8ec61ef409357393020f32",
+      "parents": [
+        "329c32b916938d33fec41f40eb7ed854bf0b3e2b"
+      ],
+      "committed_at": "2026-10-07T14:02:54+00:00",
+      "message": "fix typing",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "329c32b916938d33fec41f40eb7ed854bf0b3e2b",
+      "parents": [
+        "41cb747cd5a9b43da43bf809ad974722542603db"
+      ],
+      "committed_at": "2026-10-07T14:01:40+00:00",
+      "message": "fix dev",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "41cb747cd5a9b43da43bf809ad974722542603db",
+      "parents": [
+        "728c5e440af704a786384159184f695cf04ecbe7"
+      ],
+      "committed_at": "2026-10-07T13:56:56+00:00",
+      "message": "fix link",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "7203feabf723edae0286ae5dc64fec8ac4c91735",
+      "parents": [
+        "de8429ffda8cfb54db175529e2bae72a24e1fa7e"
+      ],
+      "committed_at": "2026-08-11T19:44:45+00:00",
+      "message": "Fix IPv6 server name parsing",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "de8429ffda8cfb54db175529e2bae72a24e1fa7e",
+      "parents": [
+        "514fc6b3e8402e4c646d5284e97a4f0ab50a7c4b"
+      ],
+      "committed_at": "2026-08-11T19:44:45+00:00",
+      "message": "Fix IPv6 session transactions",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "81798b406f97ffe4795d2c9fc18db7db744a96dc",
+      "parents": [
+        "30d1c5d6fcbd62d9e902209d7a207f7510e9f5dc"
+      ],
+      "committed_at": "2026-08-11T18:59:41+00:00",
+      "message": "fix typos",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "7b0088693ece1bd3a9238a6fdf56ed8df7a4d43b",
+      "parents": [
+        "a411a2434b09d9cbaa4074232b2c247d591bb655"
+      ],
+      "committed_at": "2026-02-19T16:42:33+00:00",
+      "message": "fix typing",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "e82db2ca3a22c9614c1987392c9cfaa8c6ce99ad",
+      "parents": [
+        "d3b78fd18a8d9e224cb9ef58a23cec9b1ffc9ce9"
+      ],
+      "committed_at": "2026-02-12T21:03:03+00:00",
+      "message": "fix provide_automatic_options override",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "976459f7cb35c8c3abc3a6e6a2728d76d1a0a5f2",
+      "parents": [
+        "5e621a2801daf95be6d208da9dcc287bb251f63c"
+      ],
+      "committed_at": "2026-02-03T18:20:49+00:00",
+      "message": "fix editable werkzeug",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "9b74a90dd3c47f792734823e8793ac36f38bc4dd",
+      "parents": [
+        "5880befcd22490c40f3c63d6178427f7753672c1"
+      ],
+      "committed_at": "2026-01-25T03:11:02+00:00",
+      "message": "fix codespell findings",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "88a65bb374e87a18816a780dbd4ae69d307aa85c",
+      "parents": [
+        "adf363679da2d9a5ddc564bb2da563c7ca083916"
+      ],
+      "committed_at": "2025-10-14T20:26:26+00:00",
+      "message": "Docs typo/markup fixes (#5829)",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "53b8f08218796d95764c5252bccd8a50a173a6fb",
+      "parents": [
+        "5addaf833b2e8c7a616f89dd8ad5a44b07d7c000"
+      ],
+      "committed_at": "2025-08-18T16:45:56+00:00",
+      "message": "push preserved contexts in correct order",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bcorrect(?:s|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "184ec3c5453e1156372085df35e8d922ce7e3559",
+      "parents": [
+        "bbaf13333fd00644313488243cfe547b13dcae78"
+      ],
+      "committed_at": "2025-05-20T16:26:17+00:00",
+      "message": "Fix global CONTRIBUTING link",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "bbaf13333fd00644313488243cfe547b13dcae78",
+      "parents": [
+        "57e72869486e89b45f6fd0a07cdd0adf80f5db1b"
+      ],
+      "committed_at": "2025-05-13T15:09:39+00:00",
+      "message": "fix syntax",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "fb54159861708558b5f5658ebdc14709d984361c",
+      "parents": [
+        "941efd4a36ed0f27e13758874f95e3aa1d3ee163"
+      ],
+      "committed_at": "2025-05-13T01:30:27+00:00",
+      "message": "secret key rotation: fix key list ordering\n\nThe `itsdangerous` serializer interface[1] expects keys to be\nprovided with the oldest key at index zero and the active signing key\nat the end of the list.\n\nWe document[2] that `SECRET_KEY_FALLBACKS` should be configured with\nthe most recent first (at index zero), so to achieve the expected\nbehaviour, those should be inserted in reverse-order at the head of\nthe list.\n\n[1] - https://itsdangerous.palletsprojects.com/en/stable/serializer/#itsdangerous.serializer.Serializer\n\n[2] - https://flask.palletsprojects.com/en/stable/config/#SECRET_KEY_FALLBACKS",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "f51a23839aa55aee2f2a9196c344df6eecd854d7",
+      "parents": [
+        "04b070fa26b346b48bd66d317e72de75e001a2e7"
+      ],
+      "committed_at": "2025-03-29T22:09:26+00:00",
+      "message": "fix bash cli syntax error and app name",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "235c52fa10094135746d04a5b6a7bea8125357f0",
+      "parents": [
+        "959052fb8d49c4473f6d8a928d745ae7c38c7e95"
+      ],
+      "committed_at": "2025-03-29T21:37:13+00:00",
+      "message": "fix rtd build",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "54c3f87af9f6c0d6622cec2c3d9695b0229fb8fa",
+      "parents": [
+        "ea08f155d8d37d515559534bbe0f80ef5185466c"
+      ],
+      "committed_at": "2024-11-24T01:50:40+00:00",
+      "message": "fix type hint for `cli_runner.invoke`",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "4995a775df21a206b529403bc30d71795a994fd4",
+      "parents": [
+        "07c7d5730a2685ef2281cc635e289685e5c3d478"
+      ],
+      "committed_at": "2024-11-12T16:58:08+00:00",
+      "message": "fix subdomain_matching=False behavior",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "98ae71897600a3162f529b1b30c70b8abdf0961b",
+      "parents": [
+        "c62b03bcfd6e6440f8195e02f4678488e16121ac"
+      ],
+      "committed_at": "2024-11-02T01:06:34+00:00",
+      "message": "fix mypy finding",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "df201ed152b61c439ea1ace179f35b424594ba6c",
+      "parents": [
+        "96800fb673cb7b2d75476096798e701e3e6d26bc"
+      ],
+      "committed_at": "2024-11-01T23:44:17+00:00",
+      "message": "fix js example test",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "9e831e915fa875423af0c0de8f53a3780055919e",
+      "parents": [
+        "5e8cb740187c0561b36323dfc8510e58c3066838"
+      ],
+      "committed_at": "2024-10-24T21:46:34+00:00",
+      "message": "fix pyright type errors",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "74721b48f0347f19f134f386fab3421e5132fb53",
+      "parents": [
+        "d273f87a41e72db8ef1387f469ffa1c6eed39730"
+      ],
+      "committed_at": "2024-10-22T20:32:02+00:00",
+      "message": "Fix the issue link in the Flask 3.0.1 Changelog in the send_file argument type entry",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "dffe3034825edc4f84aded013fc9c6590e545ed5",
+      "parents": [
+        "c5a5576522273ff028018c4e13d1fc4d0260495b"
+      ],
+      "committed_at": "2024-10-18T20:04:35+00:00",
+      "message": "fix mypy findings",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "40b78fa2ea9095197608287de9f0d902d2763b00",
+      "parents": [
+        "2c5d652493b79eecadd4407f24f2249948bd6ff2"
+      ],
+      "committed_at": "2024-08-23T23:41:39+00:00",
+      "message": "fix min python for pip-compile",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "176fdfa0002360670f698d3828cfff11f97349f0",
+      "parents": [
+        "2d31dce8262a68875c177645fa0c7585a45ac447"
+      ],
+      "committed_at": "2024-08-23T23:33:52+00:00",
+      "message": "fix mypy findings",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "860a25c390eba8e6c089a818b02800dd9d789864",
+      "parents": [
+        "273123f6b8fc0d871553f707e515816777c60e24"
+      ],
+      "committed_at": "2024-05-06T17:23:10+00:00",
+      "message": "fix mypy finding",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "eb1182a10e757b5e76009c69fdf3a88a5afc6840",
+      "parents": [
+        "a363642a32880114c7944b1017f2f69bd4cc00eb"
+      ],
+      "committed_at": "2024-05-06T17:12:32+00:00",
+      "message": "fix mypy finding",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "a363642a32880114c7944b1017f2f69bd4cc00eb",
+      "parents": [
+        "f958b6500b2aeb8edc578a07f00546becdad4c80"
+      ],
+      "committed_at": "2024-05-06T17:09:58+00:00",
+      "message": "fix mypy finding with new werkzeug endpoint type",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "ccf125bf30102beedafb3ecef72376bfb6c90a4d",
+      "parents": [
+        "db0fe9436e9da7f7bd14683542bbf33ba3c6d5e4"
+      ],
+      "committed_at": "2024-04-23T23:49:42+00:00",
+      "message": "fix mypy findings",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "1af8f95785b85d0937153ee63d504c0b51934d80",
+      "parents": [
+        "3435d2ff1589eb0c1a85cc294a20985910a1a606"
+      ],
+      "committed_at": "2024-02-03T20:36:06+00:00",
+      "message": "fix super call in list comprehension",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "ecc057dd4857e655f0844b781899a917852042a4",
+      "parents": [
+        "3207af8827d4162ef5841249c46fbb9da043c551"
+      ],
+      "committed_at": "2024-02-03T20:14:38+00:00",
+      "message": "fix jinja_loader annotation",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "5fcc999b7df0f5cc71cfd9b74ea494b96486f84f",
+      "parents": [
+        "da3a0ddfe2de5be718a2d7cb3021f350bf04c402"
+      ],
+      "committed_at": "2024-01-18T19:57:22+00:00",
+      "message": "fix create release action",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "da3a0ddfe2de5be718a2d7cb3021f350bf04c402",
+      "parents": [
+        "5e059be1b327f2f2f64115d2897c5864eff69b7d"
+      ],
+      "committed_at": "2024-01-18T19:53:19+00:00",
+      "message": "fix slsa generator version",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    },
+    {
+      "sha": "8fdab74cc80c39f45aa65da5dd029c8d262756c3",
+      "parents": [
+        "24ec38d6a0686f1a147420ebf4b31f5243e1cb42"
+      ],
+      "committed_at": "2024-01-01T20:24:30+00:00",
+      "message": "[pre-commit.ci] auto fixes from pre-commit.com hooks\n\nfor more information, see https://pre-commit.ci",
+      "confidence": "low",
+      "matched_patterns": [
+        "\\bfix(?:es|ed|ing)?\\b"
+      ]
+    }
+  ]
+}

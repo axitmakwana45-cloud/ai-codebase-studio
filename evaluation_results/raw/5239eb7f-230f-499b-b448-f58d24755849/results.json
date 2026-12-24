@@ -1,0 +1,84 @@
+{
+  "metadata": {
+    "application_commit_sha": null,
+    "approach": "project-parser",
+    "category": "code_intelligence",
+    "configuration": {},
+    "dataset_name": "code-intelligence-benchmark",
+    "dataset_sha256": "bc0aa34f298616e722063aaf8227d3a882b4b3405fb355ea38953b487e3403a2",
+    "dataset_version": "1.0.0",
+    "environment": {
+      "cpu_count": 12,
+      "hostname": "LAPTOP-HP5S3I69",
+      "platform": "Windows-11-10.0.26300-SP0",
+      "python": "3.13.5"
+    },
+    "evaluation_version": "1.0",
+    "llm_model": null,
+    "llm_provider": null,
+    "random_seed": 42,
+    "run_id": "5239eb7f-230f-499b-b448-f58d24755849",
+    "started_at": "2026-12-24T18:02:02.951188Z"
+  },
+  "results": [
+    {
+      "actual_output": {
+        "classes": [],
+        "cyclomatic_complexity": 2,
+        "functions": [
+          "validate"
+        ],
+        "has_syntax_errors": false,
+        "imports": []
+      },
+      "case_id": "ci-001",
+      "category": "code_intelligence",
+      "created_at": "2026-12-24T18:02:02.952319Z",
+      "duration_ms": 1.0165999992750585,
+      "error_message": null,
+      "error_type": null,
+      "input_tokens": null,
+      "metadata": {},
+      "metrics": [
+        {
+          "higher_is_better": true,
+          "name": "function_f1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "class_f1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "import_f1",
+          "target": 0.9,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "complexity_agreement",
+          "target": 1.0,
+          "unit": null,
+          "value": 1.0
+        },
+        {
+          "higher_is_better": true,
+          "name": "parsing_success",
+          "target": 1.0,
+          "unit": null,
+          "value": 1.0
+        }
+      ],
+      "output_tokens": null,
+      "result_id": "be7f0ca7-174d-449f-92b7-ee1538768648",
+      "status": "passed"
+    }
+  ]
+}

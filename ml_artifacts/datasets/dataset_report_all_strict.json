@@ -1,0 +1,54 @@
+{
+  "dry_run": false,
+  "labeling_mode": "strict",
+  "total_samples": 2420,
+  "usable_samples": 0,
+  "positive_samples": 0,
+  "negative_samples": 0,
+  "excluded_samples": 2420,
+  "positive_rate_percent": 0.0,
+  "has_both_classes": false,
+  "exclusion_reasons": {
+    "ambiguous_defect_evidence": 84,
+    "unverified_evidence_coverage": 2336
+  },
+  "label_sources": {
+    "ambiguous_attribution": 84,
+    "insufficient_coverage": 2336
+  },
+  "repositories": {
+    "encode/httpx": {
+      "total": 141,
+      "positive": 0,
+      "negative": 0,
+      "excluded": 141
+    },
+    "pallets/flask": {
+      "total": 101,
+      "positive": 0,
+      "negative": 0,
+      "excluded": 101
+    },
+    "psf/requests": {
+      "total": 180,
+      "positive": 0,
+      "negative": 0,
+      "excluded": 180
+    },
+    "pydantic/pydantic": {
+      "total": 998,
+      "positive": 0,
+      "negative": 0,
+      "excluded": 998
+    },
+    "fastapi/fastapi": {
+      "total": 1000,
+      "positive": 0,
+      "negative": 0,
+      "excluded": 1000
+    }
+  },
+  "minimum_sample_target": 1000,
+  "meets_minimum_sample_target": false,
+  "export_status": "skipped_missing_label_class"
+}
